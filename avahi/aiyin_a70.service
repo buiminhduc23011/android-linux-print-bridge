@@ -1,0 +1,24 @@
+<?xml version="1.0" standalone='no'?>
+<!DOCTYPE service-group SYSTEM "avahi-service.dtd">
+<service-group>
+  <name replace-wildcards="yes">AIYIN A70</name>
+  <service>
+    <type>_ipp._tcp</type>
+    <subtype>_universal._sub._ipp._tcp</subtype>
+    <subtype>_mopria-printer._sub._ipp._tcp</subtype>
+    <port>631</port>
+    <txt-record>txtvers=1</txt-record>
+    <txt-record>qtotal=1</txt-record>
+    <txt-record>rp=printers/AIYIN_A70</txt-record>
+    <txt-record>ty=AIYIN A70</txt-record>
+    <txt-record>product=(AIYIN A70)</txt-record>
+    <txt-record>pdl=application/pdf,image/pwg-raster,image/urf,image/jpeg</txt-record>
+    <txt-record>URF=V1.4,CP1,W8,PQ4,RS203,FN3</txt-record>
+    <txt-record>mopria-certified=1.3</txt-record>
+    <txt-record>UUID=e5eca945-c21f-3eae-74a5-9fc9007ad660</txt-record>
+    <txt-record>Color=F</txt-record>
+    <txt-record>Duplex=F</txt-record>
+    <txt-record>note=Local USB</txt-record>
+    <txt-record>adminurl=http://192.168.11.101:631/printers/AIYIN_A70</txt-record>
+  </service>
+</service-group>

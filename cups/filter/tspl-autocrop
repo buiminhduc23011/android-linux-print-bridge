@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+import sys, os, subprocess, tempfile
+
+job_id = sys.argv[1] if len(sys.argv) > 1 else "1"
+user = sys.argv[2] if len(sys.argv) > 2 else "unknown"
+title = sys.argv[3] if len(sys.argv) > 3 else "job"
+copies = sys.argv[4] if len(sys.argv) > 4 else "1"
+options = sys.argv[5] if len(sys.argv) > 5 else ""
+
+with tempfile.TemporaryDirectory(dir="/tmp") as tmpdir:
+    src_pdf = os.path.join(tmpdir, "input.pdf")
+    if len(sys.argv) > 6 and os.path.isfile(sys.argv[6]):
+        with open(sys.argv[6], "rb") as f_in, open(src_pdf, "wb") as f_out:
+            f_out.write(f_in.read())
+    else:
+        with open(src_pdf, "wb") as f_out:
+            f_out.write(sys.stdin.buffer.read())
+
+    TARGET_W = 215.4
+    TARGET_H = 368.5
+    render_pdf = src_pdf
+    
+    try:
+        from pypdf import PdfReader, PdfWriter, Transformation, PageObject
+        reader = PdfReader(src_pdf)
+        if len(reader.pages) > 0:
+            page = reader.pages[0]
+            w = float(page.mediabox.width)
+            h = float(page.mediabox.height)
+            
+            # If A4 / Letter (> 400 pt width), scale 70% and place on 76x130mm
+            if w > 400:
+                writer = PdfWriter()
+                # Capture quadrant fully without clipping outer borders
+                page.cropbox.lower_left = (0, 415)
+                page.cropbox.upper_right = (296, 842)
+                
+                new_page = PageObject.create_blank_page(width=TARGET_W, height=TARGET_H)
+                SCALE = 0.70
+                # Shift slightly to the left: left border (~8.64 pt in orig) placed at ~6.0 pt (~2.1 mm)
+                tx = 6.0 - (8.64 * SCALE)
+                # Top border (~838.16 pt in orig) placed at 10 pt (~3.5 mm) from top edge
+                ty = (TARGET_H - 10.0) - (838.16 * SCALE)
+                
+                t = Transformation().scale(SCALE, SCALE).translate(tx, ty)
+                new_page.merge_transformed_page(page, t)
+                writer.add_page(new_page)
+                
+                transformed_pdf = os.path.join(tmpdir, "transformed.pdf")
+                with open(transformed_pdf, "wb") as f_out:
+                    writer.write(f_out)
+                render_pdf = transformed_pdf
+    except Exception as e:
+        sys.stderr.write(f"tspl-autocrop transform warning: {e}\n")
+
+    # Inform CUPS scheduler that 1 page is being processed (crucial for Android Print Spooler!)
+    sys.stderr.write("PAGE: 1 1\n")
+    sys.stderr.flush()
+
+    # Render to CUPS raster file
+    raster_file = os.path.join(tmpdir, "out.raster")
+    gs_raster = [
+        "gs", "-q", "-dSAFER", "-dNOPAUSE", "-dBATCH",
+        "-sDEVICE=cups", f"-sOutputFile={raster_file}", "-r203x203",
+        "-dDEVICEWIDTHPOINTS=215", "-dDEVICEHEIGHTPOINTS=368",
+        "-dcupsBitsPerColor=8", "-dcupsColorOrder=0", "-dcupsColorSpace=0",
+        "-scupsRenderingIntent=auto", "-dcupsManualCopies",
+        "-c", "<</.HWMargins[0 0 0 0] /Margins[0 0]>> setpagedevice",
+        "-f", render_pdf
+    ]
+    subprocess.run(gs_raster, check=True)
+    
+    # Run rastertotspl with raster_file as stdin
+    with open(raster_file, "rb") as r_in:
+        p_tspl = subprocess.run(
+            ["/usr/lib/cups/filter/rastertotspl", job_id, user, title, copies, options],
+            stdin=r_in,
+            stdout=sys.stdout.buffer
+        )
+    sys.exit(p_tspl.returncode)

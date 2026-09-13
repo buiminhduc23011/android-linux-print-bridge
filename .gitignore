@@ -1,0 +1,15 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Temporary and log files
+*.log
+*.tmp
+/tmp/
+scratch/
+
+# Build artifacts
+*.o
+*.so
+/cups/filter/rastertotspl
