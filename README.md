@@ -79,7 +79,9 @@ Script sẽ tự động:
 3. Cài đặt bộ lọc thông minh `tspl-autocrop` và backend `tspl`.
 4. Cấu hình bảo mật CUPS, mở quyền hủy lệnh không cần mật khẩu cho mạng LAN.
 5. Thiết lập phát sóng Bonjour/mDNS qua Avahi chuẩn Mopria 1.3 (không dính lỗi TLS).
-6. Khởi động và tạo máy in mặc định `AIYIN_A70`.
+6. Khởi động và tạo máy in mặc định `AIYIN_A70` (kèm chính sách `retry-job` chống dừng hàng đợi khi có lỗi nhỏ).
+7. Thiết lập tự khởi động cùng hệ thống (`systemd`) và tự động bật lại hàng đợi khi cắm/bật máy in USB (`udev` hotplug rule).
+8. Sử dụng RAM disk (`/dev/shm`) xử lý bộ đệm PDF/raster — tăng tốc in và chống lỗi tràn ổ cứng (`No space left on device`).
 
 ---
 

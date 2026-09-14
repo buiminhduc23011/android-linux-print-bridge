@@ -137,9 +137,43 @@ lpadmin -p "${PRINTER_NAME}" -E -v "${DEVICE_URI}" -P "/usr/share/ppd/tspl/AIYIN
 cupsenable "${PRINTER_NAME}"
 cupsaccept "${PRINTER_NAME}"
 lpadmin -d "${PRINTER_NAME}"
+# Do not stop/disable printer on job errors
+lpadmin -p "${PRINTER_NAME}" -o printer-error-policy=retry-job
 
-# Restart CUPS and Avahi
+# 11. Configure Autostart & Hotplug Resilience
+echo -e "${YELLOW}[8.1/8] Configuring autostart and hotplug rules...${NC}"
+
+# Configure udev rule so turning the printer on/off automatically enables the queue
+cat << 'UDEV_EOF' > /etc/udev/rules.d/99-aiyin-printer.rules
+ACTION=="add", SUBSYSTEM=="usbmisc", ATTRS{idVendor}=="353d", ATTRS{idProduct}=="1157", RUN+="/usr/sbin/cupsenable AIYIN_A70"
+ACTION=="add", SUBSYSTEM=="usb", ATTR{idVendor}=="353d", ATTR{idProduct}=="1157", RUN+="/usr/sbin/cupsenable AIYIN_A70"
+UDEV_EOF
+udevadm control --reload-rules 2>/dev/null || true
+
+# Configure systemd service for boot autostart & auto-enabling queue
+cat << 'SERVICE_EOF' > /etc/systemd/system/aiyin-printer.service
+[Unit]
+Description=AIYIN A70 Print Bridge Autostart & Queue Health Check
+After=network.target cups.service avahi-daemon.service
+Wants=cups.service avahi-daemon.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/cupsenable AIYIN_A70
+ExecStart=/usr/sbin/cupsaccept AIYIN_A70
+
+[Install]
+WantedBy=multi-user.target
+SERVICE_EOF
+
+systemctl daemon-reload
+systemctl enable aiyin-printer.service
+
+# Enable and restart all print bridge services on boot
+systemctl enable cups avahi-daemon
 systemctl restart cups avahi-daemon
+systemctl start aiyin-printer.service
 
 echo -e "\n${GREEN}================================================================${NC}"
 echo -e "${GREEN}       Installation & Configuration Completed Successfully!     ${NC}"

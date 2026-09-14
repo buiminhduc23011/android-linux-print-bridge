@@ -27,6 +27,13 @@ rm -f /usr/lib/cups/filter/rastertotspl
 rm -f /usr/lib/cups/backend/tspl
 rm -f /usr/share/ppd/tspl/AIYIN_A70.ppd
 rm -f /etc/avahi/services/aiyin_a70.service
+rm -f /etc/udev/rules.d/99-aiyin-printer.rules
+udevadm control --reload-rules 2>/dev/null || true
+
+echo -e "${YELLOW}Disabling autostart services...${NC}"
+systemctl disable --now aiyin-printer.service 2>/dev/null || true
+rm -f /etc/systemd/system/aiyin-printer.service
+systemctl daemon-reload 2>/dev/null || true
 
 echo -e "${YELLOW}Restarting CUPS and Avahi...${NC}"
 systemctl restart cups avahi-daemon 2>/dev/null || true
