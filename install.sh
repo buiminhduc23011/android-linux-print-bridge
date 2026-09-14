@@ -89,16 +89,18 @@ conf_path = '/etc/cups/cupsd.conf'
 with open(conf_path, 'r') as f:
     text = f.read()
 
-# 1. Allow unauthenticated Cancel-Job from LAN (fixes Android stuck in Cancelling)
-target_cancel = """  <Limit Cancel-Job>
-    Require user @OWNER @SYSTEM
+# 1. Allow unauthenticated cancel operations & subscriptions from LAN (eliminates Android "Cancelling..." hangs)
+for op in ['Cancel-Jobs', 'Cancel-Current-Job', 'Cancel-My-Jobs', 'Cancel-Subscription', 'Close-Job']:
+    text = re.sub(rf'\b{op}\s*', '', text)
+
+cancel_limit = """  <Limit Cancel-Job Cancel-Jobs Cancel-Current-Job Cancel-My-Jobs Cancel-Subscription Close-Job>
     Order deny,allow
   </Limit>"""
-rep_cancel = """  <Limit Cancel-Job>
-    Order deny,allow
-  </Limit>"""
-if target_cancel in text:
-    text = text.replace(target_cancel, rep_cancel)
+
+if re.search(r'  <Limit Cancel-Job.*?>.*?  </Limit>', text, flags=re.DOTALL):
+    text = re.sub(r'  <Limit Cancel-Job.*?>.*?  </Limit>', cancel_limit, text, count=1, flags=re.DOTALL)
+elif "<Policy default>" in text:
+    text = text.replace("<Policy default>", "<Policy default>\n" + cancel_limit)
 
 # 2. Disable CUPS built-in buggy TLS advertisement (managed via Avahi instead)
 if 'BrowseLocalProtocols' not in text:
@@ -106,9 +108,11 @@ if 'BrowseLocalProtocols' not in text:
 else:
     text = re.sub(r'BrowseLocalProtocols\s+.*', 'BrowseLocalProtocols none', text)
 
-# 3. Enable job history retention for IPP status polling
+# 3. Enable job history retention for IPP status polling (PreserveJobFiles No prevents disk filling)
 if 'PreserveJobHistory' not in text:
-    text += "\nPreserveJobHistory Yes\nPreserveJobFiles Yes\nMaxJobs 500\n"
+    text += "\nPreserveJobHistory Yes\nPreserveJobFiles No\nMaxJobs 100\n"
+else:
+    text = re.sub(r'PreserveJobFiles\s+.*', 'PreserveJobFiles No', text)
 
 # 4. Ensure KeepAlive settings for Android HTTP client
 if 'KeepAlive' not in text:
