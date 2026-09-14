@@ -53,7 +53,7 @@ systemctl disable cups-browsed 2>/dev/null || true
 echo -e "${YELLOW}[3/8] Compiling rastertotspl filter...${NC}"
 gcc -O2 -s -o /usr/lib/cups/filter/rastertotspl \
     "${SCRIPT_DIR}/cups/filter/rastertotspl.c" \
-    -lcupsimage -lcups
+    -lcupsimage -lcups -lm
 chmod 755 /usr/lib/cups/filter/rastertotspl
 chown root:root /usr/lib/cups/filter/rastertotspl
 
