@@ -19,6 +19,6 @@
     <txt-record>Color=F</txt-record>
     <txt-record>Duplex=F</txt-record>
     <txt-record>note=Local USB</txt-record>
-    <txt-record>adminurl=http://192.168.11.101:631/printers/AIYIN_A70</txt-record>
+    <txt-record>adminurl=http://%h.local:631/printers/AIYIN_A70</txt-record>
   </service>
 </service-group>

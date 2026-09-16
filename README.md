@@ -16,6 +16,9 @@
   - Máy in nhiệt in quá nhanh (~0.4s) khiến Android Spooler bị lỡ nhịp trạng thái và treo thông báo.
   - Driver backend giữ trạng thái `processing` trong 2.5 giây (vừa khít với thời gian máy in nhả giấy) và hỗ trợ hủy tức thì (`0.01s`), giúp thanh thông báo Android tự động tắt sau khi in xong.
 - **Tự động quét thấy máy in (Zero-Config mDNS / Avahi)**: Sửa lỗi máy in chập chờn / biến mất trên Android do CUPS tự chèn cờ `TLS=1.2` lỗi thời.
+- **Tự thích ứng IP động (Dynamic IP Resilience cho Wi-Fi nhà trọ/DHCP)**:
+  - Sử dụng hostname mDNS động (`%h.local`) thay vì gán cứng địa chỉ IP trong Avahi service.
+  - Tích hợp daemon `aiyin-ip-watcher` theo dõi IP card mạng theo thời gian thực: tự động làm mới mDNS và CUPS ngay khi router cấp IP mới, giúp thiết bị di động luôn nhận diện đúng máy in mà không lo bị kẹt do đổi IP mạng nhà trọ.
 
 ---
 

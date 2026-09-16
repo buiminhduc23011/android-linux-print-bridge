@@ -127,25 +127,21 @@ echo -e "${YELLOW}[8/8] Configuring Avahi mDNS service...${NC}"
 cp "${SCRIPT_DIR}/avahi/aiyin_a70.service" /etc/avahi/services/aiyin_a70.service
 chmod 644 /etc/avahi/services/aiyin_a70.service
 
-# Detect active primary network IP
-PRIMARY_IP=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{print $7}' | head -n1 || echo "127.0.0.1")
-sed -i "s|adminurl=http://[0-9.]*:631|adminurl=http://${PRIMARY_IP}:631|g" /etc/avahi/services/aiyin_a70.service
-
 # 10. Register Printer in CUPS
 PRINTER_NAME="AIYIN_A70"
 DEVICE_URI="tspl://353d-1157"
 
 echo -e "\n${BLUE}Registering printer '${PRINTER_NAME}' (${DEVICE_URI})...${NC}"
 lpadmin -x "${PRINTER_NAME}" 2>/dev/null || true
-lpadmin -p "${PRINTER_NAME}" -E -v "${DEVICE_URI}" -P "/usr/share/ppd/tspl/AIYIN_A70.ppd" -D "AIYIN A70 Thermal Shipping Label Printer" -L "Local USB"
+lpadmin -p "${PRINTER_NAME}" -E -v "${DEVICE_URI}" -P "/usr/share/ppd/tspl/AIYIN_A70.ppd" -D "AIYIN A70 Thermal Shipping Label Printer" -L "Local USB" -o printer-is-shared=true
 cupsenable "${PRINTER_NAME}"
 cupsaccept "${PRINTER_NAME}"
 lpadmin -d "${PRINTER_NAME}"
 # Do not stop/disable printer on job errors
 lpadmin -p "${PRINTER_NAME}" -o printer-error-policy=retry-job
 
-# 11. Configure Autostart & Hotplug Resilience
-echo -e "${YELLOW}[8.1/8] Configuring autostart and hotplug rules...${NC}"
+# 11. Configure Autostart, Hotplug & Dynamic IP Resilience
+echo -e "${YELLOW}[8.1/8] Configuring autostart, hotplug and dynamic IP watcher...${NC}"
 
 # Configure udev rule so turning the printer on/off automatically enables the queue
 cat << 'UDEV_EOF' > /etc/udev/rules.d/99-aiyin-printer.rules
@@ -153,6 +149,53 @@ ACTION=="add", SUBSYSTEM=="usbmisc", ATTRS{idVendor}=="353d", ATTRS{idProduct}==
 ACTION=="add", SUBSYSTEM=="usb", ATTR{idVendor}=="353d", ATTR{idProduct}=="1157", RUN+="/usr/sbin/cupsenable AIYIN_A70"
 UDEV_EOF
 udevadm control --reload-rules 2>/dev/null || true
+
+# Configure dynamic IP watcher (auto-refresh Avahi and CUPS whenever server IP changes in DHCP/rental Wi-Fi)
+cat << 'WATCHER_EOF' > /usr/local/bin/aiyin-ip-watcher
+#!/usr/bin/env bash
+# Watch for IP changes and reload avahi-daemon and cups so mobile devices get updated mDNS records
+LAST_IP_FILE="/run/aiyin-last-ip"
+CURRENT_IP=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{print $7}' | head -n1 || echo "")
+
+[ -z "$CURRENT_IP" ] && exit 0
+
+if [ -f "$LAST_IP_FILE" ]; then
+    LAST_IP=$(cat "$LAST_IP_FILE" 2>/dev/null || echo "")
+    if [ "$CURRENT_IP" != "$LAST_IP" ]; then
+        logger -t aiyin-ip-watcher "Host IP changed from '${LAST_IP}' to '${CURRENT_IP}'. Refreshing Avahi and CUPS..."
+        echo "$CURRENT_IP" > "$LAST_IP_FILE"
+        systemctl reload avahi-daemon 2>/dev/null || true
+        systemctl restart cups 2>/dev/null || true
+        /usr/sbin/cupsenable AIYIN_A70 2>/dev/null || true
+        /usr/sbin/cupsaccept AIYIN_A70 2>/dev/null || true
+    fi
+else
+    echo "$CURRENT_IP" > "$LAST_IP_FILE"
+fi
+WATCHER_EOF
+chmod 755 /usr/local/bin/aiyin-ip-watcher
+
+cat << 'TIMER_SERVICE_EOF' > /etc/systemd/system/aiyin-ip-watcher.service
+[Unit]
+Description=AIYIN A70 Dynamic IP Watcher & mDNS Refresh
+After=network.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/aiyin-ip-watcher
+TIMER_SERVICE_EOF
+
+cat << 'TIMER_EOF' > /etc/systemd/system/aiyin-ip-watcher.timer
+[Unit]
+Description=Run AIYIN A70 Dynamic IP Watcher periodically
+
+[Timer]
+OnBootSec=10s
+OnUnitActiveSec=20s
+
+[Install]
+WantedBy=timers.target
+TIMER_EOF
 
 # Configure systemd service for boot autostart & auto-enabling queue
 cat << 'SERVICE_EOF' > /etc/systemd/system/aiyin-printer.service
@@ -166,6 +209,7 @@ Type=oneshot
 RemainAfterExit=yes
 ExecStart=/usr/sbin/cupsenable AIYIN_A70
 ExecStart=/usr/sbin/cupsaccept AIYIN_A70
+ExecStart=/usr/local/bin/aiyin-ip-watcher
 
 [Install]
 WantedBy=multi-user.target
@@ -173,19 +217,24 @@ SERVICE_EOF
 
 systemctl daemon-reload
 systemctl enable aiyin-printer.service
+systemctl enable --now aiyin-ip-watcher.timer
 
 # Enable and restart all print bridge services on boot
 systemctl enable cups avahi-daemon
 systemctl restart cups avahi-daemon
 systemctl start aiyin-printer.service
 
+PRIMARY_IP=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{print $7}' | head -n1 || echo "127.0.0.1")
+
 echo -e "\n${GREEN}================================================================${NC}"
 echo -e "${GREEN}       Installation & Configuration Completed Successfully!     ${NC}"
 echo -e "${GREEN}================================================================${NC}"
 echo -e "Printer Name : ${YELLOW}${PRINTER_NAME}${NC}"
 echo -e "Device URI   : ${YELLOW}${DEVICE_URI}${NC}"
-echo -e "IPP URL      : ${YELLOW}ipp://${PRIMARY_IP}:631/printers/${PRINTER_NAME}${NC}"
+echo -e "Hostname URL : ${YELLOW}http://$(hostname).local:631/printers/${PRINTER_NAME}${NC}"
+echo -e "Current IP   : ${YELLOW}http://${PRIMARY_IP}:631/printers/${PRINTER_NAME}${NC}"
 echo -e "Paper Size   : ${YELLOW}76 x 130 mm (Auto-crop Shopee A4, 70% scale)${NC}"
+echo -e "Resilience   : ${YELLOW}Dynamic IP Watcher enabled (auto-refreshes mDNS every 20s if IP changes)${NC}"
 echo -e "\n${BLUE}Next Steps on Android Tablet / Phone:${NC}"
 echo -e "1. Ensure Android is connected to the same Wi-Fi network."
 echo -e "2. Go to: Settings -> Printing -> Turn ON 'Default Print Service'."

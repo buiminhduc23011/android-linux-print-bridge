@@ -32,7 +32,13 @@ udevadm control --reload-rules 2>/dev/null || true
 
 echo -e "${YELLOW}Disabling autostart services...${NC}"
 systemctl disable --now aiyin-printer.service 2>/dev/null || true
+systemctl disable --now aiyin-ip-watcher.timer 2>/dev/null || true
+systemctl disable --now aiyin-ip-watcher.service 2>/dev/null || true
 rm -f /etc/systemd/system/aiyin-printer.service
+rm -f /etc/systemd/system/aiyin-ip-watcher.service
+rm -f /etc/systemd/system/aiyin-ip-watcher.timer
+rm -f /usr/local/bin/aiyin-ip-watcher
+rm -f /run/aiyin-last-ip
 systemctl daemon-reload 2>/dev/null || true
 
 echo -e "${YELLOW}Restarting CUPS and Avahi...${NC}"
