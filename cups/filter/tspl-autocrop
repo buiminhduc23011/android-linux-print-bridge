@@ -55,7 +55,27 @@ with tempfile.TemporaryDirectory(dir=tmp_base) as tmpdir:
                 t = Transformation().scale(SCALE, SCALE).translate(tx, ty)
                 new_page.merge_transformed_page(page, t)
                 writer.add_page(new_page)
-                
+
+                transformed_pdf = os.path.join(tmpdir, "transformed.pdf")
+                with open(transformed_pdf, "wb") as f_out:
+                    writer.write(f_out)
+                render_pdf = transformed_pdf
+            else:
+                # Client pre-scaled (Chrome/Windows fit-to-page, wrong paper size):
+                # force-fit onto 75x112 canvas, centered. Never upscale (cap 1.0),
+                # never overflow. Output is deterministic no matter what the
+                # client sends.
+                writer = PdfWriter()
+                new_page = PageObject.create_blank_page(width=TARGET_W, height=TARGET_H)
+                s = min(TARGET_W / w, TARGET_H / h)
+                if s > 1.0:
+                    s = 1.0
+                tx2 = (TARGET_W - w * s) / 2.0
+                ty2 = (TARGET_H - h * s) / 2.0
+                t = Transformation().scale(s, s).translate(tx2, ty2)
+                new_page.merge_transformed_page(page, t)
+                writer.add_page(new_page)
+
                 transformed_pdf = os.path.join(tmpdir, "transformed.pdf")
                 with open(transformed_pdf, "wb") as f_out:
                     writer.write(f_out)
