@@ -24,8 +24,8 @@ with tempfile.TemporaryDirectory(dir=tmp_base) as tmpdir:
         with open(src_pdf, "wb") as f_out:
             f_out.write(sys.stdin.buffer.read())
 
-    TARGET_W = 215.4
-    TARGET_H = 368.5
+    TARGET_W = 212.6
+    TARGET_H = 317.5
     render_pdf = src_pdf
     
     try:
@@ -36,15 +36,17 @@ with tempfile.TemporaryDirectory(dir=tmp_base) as tmpdir:
             w = float(page.mediabox.width)
             h = float(page.mediabox.height)
             
-            # If A4 / Letter (> 400 pt width), scale 70% and place on 76x130mm
+            # If A4 / Letter (> 400 pt width), scale 72% and place on 75x112mm
             if w > 400:
                 writer = PdfWriter()
                 # Capture quadrant fully without clipping outer borders
+                # 293 (not 296) = fit 72% width: 293*0.72=210.96 + tx fits in 212.6pt (75mm)
+                # 296*0.72=213.12pt > 212.6pt -> tran mep phai ~0.4mm
                 page.cropbox.lower_left = (0, 415)
-                page.cropbox.upper_right = (296, 842)
+                page.cropbox.upper_right = (293, 842)
                 
                 new_page = PageObject.create_blank_page(width=TARGET_W, height=TARGET_H)
-                SCALE = 0.70
+                SCALE = 0.72
                 # Shift slightly to the left: left border (~8.64 pt in orig) placed at ~6.0 pt (~2.1 mm)
                 tx = 6.0 - (8.64 * SCALE)
                 # Top border (~838.16 pt in orig) placed at 10 pt (~3.5 mm) from top edge
@@ -70,7 +72,7 @@ with tempfile.TemporaryDirectory(dir=tmp_base) as tmpdir:
     gs_raster = [
         "gs", "-q", "-dSAFER", "-dNOPAUSE", "-dBATCH",
         "-sDEVICE=cups", f"-sOutputFile={raster_file}", "-r203x203",
-        "-dDEVICEWIDTHPOINTS=215", "-dDEVICEHEIGHTPOINTS=368",
+        "-dDEVICEWIDTHPOINTS=213", "-dDEVICEHEIGHTPOINTS=318",
         "-dcupsBitsPerColor=8", "-dcupsColorOrder=0", "-dcupsColorSpace=0",
         "-scupsRenderingIntent=auto", "-dcupsManualCopies",
         "-c", "<</.HWMargins[0 0 0 0] /Margins[0 0]>> setpagedevice",

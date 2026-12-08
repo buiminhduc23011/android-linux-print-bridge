@@ -57,7 +57,7 @@ gcc -O2 -s -o /usr/lib/cups/filter/rastertotspl \
 chmod 755 /usr/lib/cups/filter/rastertotspl
 chown root:root /usr/lib/cups/filter/rastertotspl
 
-# 5. Install tspl-autocrop filter (Shopee quadrant crop & 70% scale)
+# 5. Install tspl-autocrop filter (Shopee quadrant crop & 72% scale for 75x112mm)
 echo -e "${YELLOW}[4/8] Installing tspl-autocrop filter...${NC}"
 cp "${SCRIPT_DIR}/cups/filter/tspl-autocrop" /usr/lib/cups/filter/tspl-autocrop
 chmod 755 /usr/lib/cups/filter/tspl-autocrop
@@ -233,7 +233,7 @@ echo -e "Printer Name : ${YELLOW}${PRINTER_NAME}${NC}"
 echo -e "Device URI   : ${YELLOW}${DEVICE_URI}${NC}"
 echo -e "Hostname URL : ${YELLOW}http://$(hostname).local:631/printers/${PRINTER_NAME}${NC}"
 echo -e "Current IP   : ${YELLOW}http://${PRIMARY_IP}:631/printers/${PRINTER_NAME}${NC}"
-echo -e "Paper Size   : ${YELLOW}76 x 130 mm (Auto-crop Shopee A4, 70% scale)${NC}"
+echo -e "Paper Size   : ${YELLOW}75 x 112 mm (Auto-crop Shopee A4, 72% scale)${NC}"
 echo -e "Resilience   : ${YELLOW}Dynamic IP Watcher enabled (auto-refreshes mDNS every 20s if IP changes)${NC}"
 echo -e "\n${BLUE}Next Steps on Android Tablet / Phone:${NC}"
 echo -e "1. Ensure Android is connected to the same Wi-Fi network."
